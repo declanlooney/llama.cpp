@@ -331,6 +331,7 @@ struct common_params_speculative_draft {
     float p_survival_min = 0.0f; // DSpark: min cumulative draft-survival prob (joint), 0 = disabled
 
     bool backend_sampling = true; // offload draft sampling to the backend (default: on)
+    bool load_scale = false; // DSpark Phase 2: load-aware verification scheduling (shrink draft window under slot pressure)
 
     common_params_model mparams;
 

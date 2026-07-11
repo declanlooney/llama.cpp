@@ -2898,7 +2898,25 @@ private:
                 const bool use_ckpt_tgt = ctx_tgt_seq_rm_type == COMMON_CONTEXT_SEQ_RM_TYPE_FULL;
                 const bool use_ckpt_dft = ctx_dft_seq_rm_type == COMMON_CONTEXT_SEQ_RM_TYPE_FULL;
 
-                const int n_draft_max = slot.get_n_draft_max();
+                int n_draft_max = slot.get_n_draft_max();
+
+                // DSpark Phase 2: load-aware verification scheduling. Under slot pressure,
+                // shrink this request's draft/verify window so the target model doesn't spend
+                // batch capacity verifying low-survival speculation while other streams wait.
+                if (n_draft_max > 0 && params_base.speculative.draft.load_scale) {
+                    int n_active = 0;
+                    for (const auto & s : slots) {
+                        if (s.is_processing()) {
+                            n_active++;
+                        }
+                    }
+                    const int n_slots = (int) slots.size();
+                    if (n_slots > 1 && n_active > 1) {
+                        const int n_cfg = common_speculative_n_max(&params_base.speculative);
+                        const int cap   = std::max(1, (n_cfg * (n_slots - n_active + 1) + n_slots / 2) / n_slots);
+                        n_draft_max = std::min(n_draft_max, cap);
+                    }
+                }
 
                 if (n_draft_max > 0) {
                     GGML_ASSERT(slot.can_speculate());
