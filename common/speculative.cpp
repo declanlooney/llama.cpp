@@ -302,6 +302,8 @@ struct common_speculative_impl_draft_simple : public common_speculative_impl {
 
         int i = 0;
 
+        std::vector<float> p_survival(n_seq, 1.0f); // DSpark: per-seq cumulative draft-survival prob
+
         while (n_drafting > 0) {
             int i_batch = 0;
 
@@ -335,6 +337,15 @@ struct common_speculative_impl_draft_simple : public common_speculative_impl {
 
                     continue;
                 }
+                // DSpark: truncate draft when cumulative (joint) survival prob would drop below threshold
+                if (params.p_survival_min > 0.0f &&
+                    p_survival[seq_id] * cur_p->data[0].p < params.p_survival_min) {
+                    drafting[seq_id] = false;
+                    n_drafting--;
+
+                    continue;
+                }
+                p_survival[seq_id] *= cur_p->data[0].p;
 
                 common_sampler_accept(smpl, id, true);
 
@@ -756,6 +767,8 @@ struct common_speculative_impl_draft_eagle3 : public common_speculative_impl {
 
         int i = 0;
 
+        std::vector<float> p_survival(n_seq, 1.0f); // DSpark: per-seq cumulative draft-survival prob
+
         while (n_drafting > 0) {
             int i_batch = 0;
 
@@ -791,6 +804,15 @@ struct common_speculative_impl_draft_eagle3 : public common_speculative_impl {
 
                     continue;
                 }
+                // DSpark: truncate draft when cumulative (joint) survival prob would drop below threshold
+                if (params.p_survival_min > 0.0f &&
+                    p_survival[seq_id] * cur_p->data[0].p < params.p_survival_min) {
+                    drafting[seq_id] = false;
+                    n_drafting--;
+
+                    continue;
+                }
+                p_survival[seq_id] *= cur_p->data[0].p;
 
                 common_sampler_accept(smpl, id, true);
 
@@ -1161,6 +1183,7 @@ struct common_speculative_impl_draft_dflash : public common_speculative_impl {
             auto & result = *dp.result;
 
             // greedily read the predicted block at this sequence's noise positions 1..n_block_tokens-1
+            float p_survival = 1.0f; // DSpark: cumulative draft-survival prob
             for (int32_t i = 1; i < n_block_tokens; ++i) {
                 common_sampler_sample(smpl, ctx_dft, beg + i, true);
 
@@ -1177,6 +1200,12 @@ struct common_speculative_impl_draft_dflash : public common_speculative_impl {
                 if (cur_p->data[0].p < params.p_min) {
                     break;
                 }
+                // DSpark: truncate draft when cumulative (joint) survival prob would drop below threshold
+                if (params.p_survival_min > 0.0f &&
+                    p_survival * cur_p->data[0].p < params.p_survival_min) {
+                    break;
+                }
+                p_survival *= cur_p->data[0].p;
 
                 common_sampler_accept(smpl, id, true);
 
@@ -1503,6 +1532,8 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
 
         int i = 0;
 
+        std::vector<float> p_survival(n_seq, 1.0f); // DSpark: per-seq cumulative draft-survival prob
+
         while (n_drafting > 0) {
             // each step decodes under a different head, i.e. a different decoder layer, and
             // KV is per layer. process() filled this layer's KV only for positions < n_past
@@ -1559,6 +1590,15 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
 
                     continue;
                 }
+                // DSpark: truncate draft when cumulative (joint) survival prob would drop below threshold
+                if (params.p_survival_min > 0.0f &&
+                    p_survival[seq_id] * cur_p->data[0].p < params.p_survival_min) {
+                    drafting[seq_id] = false;
+                    n_drafting--;
+
+                    continue;
+                }
+                p_survival[seq_id] *= cur_p->data[0].p;
 
                 common_sampler_accept(smpl, id, true);
 
